@@ -345,16 +345,7 @@ object PhantomOwnerRecall {
     }
 
     private fun loadedOwned(level: ServerLevel, owner: Player): List<TamedPhantomEntity> {
-        val border = level.worldBorder
-        val box = AABB(
-            border.minX,
-            level.minBuildHeight.toDouble(),
-            border.minZ,
-            border.maxX,
-            level.maxBuildHeight.toDouble(),
-            border.maxZ,
-        )
-        return level.getEntities(ModEntities.TAMED_PHANTOM.get(), box) { phantom ->
+        return level.getEntities(ModEntities.TAMED_PHANTOM.get()) { phantom ->
             phantom.isAlive && phantom.tamed && phantom.isOwnedBy(owner)
         }
     }
