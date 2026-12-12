@@ -19,7 +19,7 @@ import kotlin.math.sin
  * Пикирование без взмахов складывает крылья и разгоняет сильнее.
  * Рывок вверх — выход из петли не в горизонт, а почти отвесно, со сложенными крыльями
  * и толчком, который тратится на подъёме, как разгон пике.
- * Сложенный рывок — двойное нажатие крика на крейсерской: крылья сложены, скорость
+ * Сложенный рывок — одно нажатие крика на крейсерской: крылья сложены, скорость
  * в несколько крейсерских по прямой и ещё быстрее вниз. Набор высоты её возвращает
  * к обычной, и крылья снова раскрываются. На тик это несколько чисел одного фантома.
  *
@@ -68,7 +68,7 @@ class PhantomFlightModel {
         val inLiquid: Boolean = false,
         /** Двойное влево или вправо начинает бочку. Выключено — нажатие ничего не делает. */
         val rollsEnabled: Boolean = true,
-        /** Двойное нажатие крика на крейсерской. */
+        /** Одно нажатие крика на крейсерской. */
         val dashRequest: Boolean = false,
         /** Сложенный рывок есть. Выключено — запрос ничего не делает. */
         val dashEnabled: Boolean = true,
@@ -203,6 +203,8 @@ class PhantomFlightModel {
     private var zoomLoopLeft = 0f
     private var zoomGrace = 0
     private var dashOn = true
+    /** Резкий тормоз уже раскрыл крылья в этом тике. Вода не складывает их обратно. */
+    private var dashSnapped = false
     private var dashMult = 4.0
     private var dashExtra = 2.0
     private var dashDrain = 1.5
@@ -238,12 +240,14 @@ class PhantomFlightModel {
 
     /** Удар о стену гасит скорость и прерывает фигуры. Уже набранный бонус остаётся. */
     fun onCollision() {
+        val folded = dashing
         speed *= 0.45
         looping = false
         loopTurned = 0f
         abortRoll()
         endZoom()
         endDash()
+        if (folded) openDashWings()
         pathPitch = wrap(pathPitch).coerceIn(-45f, 45f)
     }
 
@@ -252,6 +256,7 @@ class PhantomFlightModel {
         zoomStarted = false
         rollBurst = false
         dashBurst = false
+        dashSnapped = false
         brakeSpeed = 0.0
         dashOn = input.dashEnabled
         dashMult = input.dashMultiplier
@@ -571,7 +576,20 @@ class PhantomFlightModel {
     /** Задний ход с бонусом бочки или сложенным рывком — резкая остановка. Скорость запоминается до сброса. */
     private fun noteSharpBrake() {
         val boosted = rollBoost > 0.05 || dashing
-        if (boosted && speed > 0.2 && brakeSpeed < speed) brakeSpeed = speed
+        if (boosted && speed > 0.2 && brakeSpeed < speed) {
+            brakeSpeed = speed
+            if (dashing) openDashWings()
+        }
+    }
+
+    /**
+     * Резкая остановка сложенного рывка. Крылья раскрываются в этот же тик:
+     * порыв ветра — это раскрытие, а не отдельный жест.
+     */
+    fun openDashWings() {
+        tuck = 0f
+        dashSnapped = true
+        dashing = false
     }
 
     /**
@@ -745,6 +763,7 @@ class PhantomFlightModel {
             else -> TUCK_OUT
         }
         tuck = approach(tuck, tuckTarget, tuckRate)
+        if (dashSnapped) tuck = 0f
         val wanted = (vc + rollBoost) * forward * if (forward < 0f) PhantomHover.REVERSE_SPEED else 1.0
         val grip = if (abs(forward) > FORWARD_EPS) WATER_GRIP else WATER_GLIDE
         speed += (wanted - speed) * grip

@@ -652,7 +652,7 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
     val zoomWindowOpen: Boolean
         get() = this.flightModel.zoomReady
 
-    /** Обычная крейсерская, не фигура: двойное нажатие крика может сложить крылья. */
+    /** Обычная крейсерская, не фигура: одно нажатие крика может сложить крылья. */
     fun dashOffer(): Boolean {
         if (this.flightModel.dashing || this.flightModel.looping || this.flightModel.rolling || this.flightModel.zooming) {
             return false
@@ -2054,6 +2054,7 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
         val sharp = brake > 0.2 || ((this.flightModel.rollBoost > 0.05 || this.flightModel.dashing) && before > 0.75 && after < before * 0.5)
         if (sharp) {
             this.clientSharpStop = if (brake > 0.2) brake else before
+            if (this.flightModel.dashing) this.flightModel.openDashWings()
         } else if (atCap && (freshWall || freshFloor) && before > 0.55) {
             this.clientImpactGust = impact
         }
@@ -2064,5 +2065,6 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
         if (this.horizontalCollision && medium == PhantomFlightModel.Medium.AIR && this.airspeedRatio > 0.6f) {
             this.flightModel.onCollision()
         }
+        this.flightTuck = this.flightModel.tuck
     }
 }

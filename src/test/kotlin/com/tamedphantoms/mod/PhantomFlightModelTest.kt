@@ -554,6 +554,31 @@ class PhantomFlightModelTest {
         model.step(Input(-1f, 0f, 0f, vc))
         assertFalse(model.dashing)
         assertTrue(model.brakeSpeed > 0.2, "brake ${model.brakeSpeed}")
+        assertEquals(0f, model.tuck, 0.001f)
+    }
+
+    @Test
+    @DisplayName("Удар в рывке сразу раскрывает крылья")
+    fun collisionOpensDashWings() {
+        val model = PhantomFlightModel()
+        cruise(model, 40)
+        model.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertTrue(model.tuck > 0.99f)
+        model.onCollision()
+        assertFalse(model.dashing)
+        assertEquals(0f, model.tuck, 0.001f)
+    }
+
+    @Test
+    @DisplayName("Резкий тормоз под водой тоже сразу раскрывает крылья")
+    fun waterBrakeOpensDashWings() {
+        val model = PhantomFlightModel()
+        val water = PhantomFlightModel.Medium.WATER
+        repeat(40) { model.step(Input(1f, 0f, 0f, vc, medium = water)) }
+        model.step(Input(1f, 0f, 0f, vc, medium = water, dashRequest = true))
+        model.step(Input(-1f, 0f, 0f, vc, medium = water))
+        assertFalse(model.dashing)
+        assertEquals(0f, model.tuck, 0.001f)
     }
 
     @Test

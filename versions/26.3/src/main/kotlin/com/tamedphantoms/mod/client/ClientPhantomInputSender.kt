@@ -63,14 +63,14 @@ object ClientPhantomInputSender {
                     phantom.clientRollBoostRequest = true
                     screamTap.clear()
                 }
-                screamTap.onPress(player.tickCount, dashEligible) -> phantom.clientDashRequest = true
-                dashEligible -> Unit
+                screamTap.followUp(player.tickCount) -> ModNetwork.sendToServer(PhantomScreamPayload)
+                dashEligible -> {
+                    phantom.clientDashRequest = true
+                    screamTap.arm(player.tickCount)
+                }
                 else -> ModNetwork.sendToServer(PhantomScreamPayload)
             }
             if (zoomOpen || rollOpen || rollCharging) promptFlash = 5
-        }
-        if (screamTap.takeScream(player.tickCount) && phantom != null && phantom.isOwnedBy(player)) {
-            ModNetwork.sendToServer(PhantomScreamPayload)
         }
         var prompt = when {
             zoomOpen && phantom?.clientZoomRequest != true -> "zoom"

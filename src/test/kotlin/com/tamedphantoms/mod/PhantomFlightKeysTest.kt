@@ -1,6 +1,7 @@
 package com.tamedphantoms.mod
 
 import com.tamedphantoms.mod.util.PhantomFlightKeys
+import com.tamedphantoms.mod.util.PhantomScreamTap
 import com.tamedphantoms.mod.util.PhantomFlightKeys.CruiseChange
 import com.tamedphantoms.mod.util.PhantomFlightKeys.Keys
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -126,5 +127,25 @@ class PhantomFlightKeysTest {
         keys.tick(21, Keys(), false, true)
         assertEquals(CruiseChange.NONE, keys.tick(23, Keys(forward = true), false, true).cruise)
         assertFalse(keys.cruising)
+    }
+}
+
+class PhantomScreamTapTest {
+
+    @Test
+    @DisplayName("Второе нажатие в окне после рывка — крик, позднейшее — уже нет")
+    fun secondPressInTheWindowIsTheCry() {
+        val tap = PhantomScreamTap(window = 7)
+        assertFalse(tap.followUp(10))
+        tap.arm(10)
+        assertFalse(tap.followUp(10))
+        assertTrue(tap.followUp(17))
+        assertFalse(tap.followUp(18))
+
+        val late = PhantomScreamTap(window = 7)
+        late.arm(10)
+        assertFalse(late.followUp(18))
+        late.clear()
+        assertFalse(late.followUp(12))
     }
 }
