@@ -139,19 +139,13 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel<Phantom>(root) {
             rightTipZ = Mth.lerp(takeoff, rightTipZ, -tipLocal)
         }
 
-        // Сложенные назад крылья: пике со сложенными крыльями и быстрый полёт.
-        // У кончика свой yRot поверх основания. В рывке основание уходит вдоль бока,
-        // а кончик добавляет немного: вместе около прямого угла. Больше — кончики скрещиваются.
+        // Сложенные назад крылья. Рывок и пике стрижа — одна поза: только спуск без «вперёд».
         val fold = Mth.lerp(partial, pet.wingSweepO, pet.wingSweep).coerceIn(0f, 1f) * (1f - crawl)
-        val dashPose = pet.dashRunning()
-        val sweepBase = if (dashPose) SWEEP_BASE_DASH else SWEEP_BASE
-        val sweepTip = if (dashPose) SWEEP_TIP_DASH else SWEEP_TIP
-        val tipDown = if (dashPose) TUCK_TIP_DOWN_DASH else TUCK_TIP_DOWN
         if (fold > 0.001f) {
-            leftBaseY -= fold * sweepBase
-            rightBaseY += fold * sweepBase
-            leftTipZ += fold * tipDown
-            rightTipZ -= fold * tipDown
+            leftBaseY -= fold * SWEEP_BASE
+            rightBaseY += fold * SWEEP_BASE
+            leftTipZ += fold * TUCK_TIP_DOWN
+            rightTipZ -= fold * TUCK_TIP_DOWN
         }
 
         val swimPose = swim * (1f - fold)
@@ -177,8 +171,8 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel<Phantom>(root) {
         // Правое крыло смотрит в −X. Тот же yRot уводит его кончик в другую сторону, чем левый.
         leftWingBase.yRot = Mth.lerp(crawl, leftBaseY, sweep)
         rightWingBase.yRot = Mth.lerp(crawl, rightBaseY, sweep)
-        leftWingTip.yRot = Mth.lerp(crawl, -fold * sweepTip, tipSweep)
-        rightWingTip.yRot = Mth.lerp(crawl, fold * sweepTip, tipSweep)
+        leftWingTip.yRot = Mth.lerp(crawl, -fold * SWEEP_TIP, tipSweep)
+        rightWingTip.yRot = Mth.lerp(crawl, fold * SWEEP_TIP, tipSweep)
         leftWingBase.xRot = twist
         rightWingBase.xRot = twist
         leftWingTip.xRot = twist * 0.6f
@@ -297,12 +291,5 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel<Phantom>(root) {
         private const val SWEEP_BASE = 0.95f
         private const val SWEEP_TIP = 0.6f
         private const val TUCK_TIP_DOWN = 0.2f
-        /**
-         * Рывок. Основание ~77° назад, кончик ещё ~13° в своих осях.
-         * Сумма около 90°: крыло вдоль хвоста и на своей стороне тела.
-         */
-        private const val SWEEP_BASE_DASH = 1.35f
-        private const val SWEEP_TIP_DASH = 0.22f
-        private const val TUCK_TIP_DOWN_DASH = 0.15f
     }
 }
