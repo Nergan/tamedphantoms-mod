@@ -12,6 +12,7 @@ import com.tamedphantoms.mod.network.PhantomZoomPayload
 import com.tamedphantoms.mod.config.ServerConfig
 import com.tamedphantoms.mod.platform.ModNetwork
 import com.tamedphantoms.mod.util.PhantomFlightKeys
+import com.tamedphantoms.mod.util.PhantomScreamTap
 import com.tamedphantoms.mod.util.PhantomFlightModel
 import net.minecraft.ChatFormatting
 import net.minecraft.client.KeyMapping
@@ -60,12 +61,24 @@ object ClientPhantomInputSender {
         val rollOpen = phantom != null && pilot && phantom.rollBoostReady
         val rollCharging = phantom != null && pilot && phantom.rollBoostCharging
         if (phantom != null && screamPressed && phantom.isOwnedBy(player)) {
+            val dashEligible = pilot && phantom.dashOffer() && ServerConfig.dashEnabled()
             when {
-                zoomOpen -> phantom.clientZoomRequest = true
-                rollOpen || rollCharging -> phantom.clientRollBoostRequest = true
+                zoomOpen -> {
+                    phantom.clientZoomRequest = true
+                    screamTap.clear()
+                }
+                rollOpen || rollCharging -> {
+                    phantom.clientRollBoostRequest = true
+                    screamTap.clear()
+                }
+                screamTap.onPress(player.tickCount, dashEligible) -> phantom.clientDashRequest = true
+                dashEligible -> Unit
                 else -> ModNetwork.sendToServer(PhantomScreamPayload)
             }
             if (zoomOpen || rollOpen || rollCharging) promptFlash = 5
+        }
+        if (screamTap.takeScream(player.tickCount) && phantom != null && phantom.isOwnedBy(player)) {
+            ModNetwork.sendToServer(PhantomScreamPayload)
         }
         var prompt = when {
             zoomOpen && phantom?.clientZoomRequest != true -> "zoom"
@@ -84,6 +97,7 @@ object ClientPhantomInputSender {
             ModNetwork.sendToServer(PhantomZoomPayload)
         }
         if (phantom == null) {
+            screamTap.clear()
             flightKeys.stop()
             return
         }
@@ -141,14 +155,17 @@ object ClientPhantomInputSender {
                 sharpStop = phantom.clientSharpStop > 0.0,
                 sharpSpeed = phantom.clientSharpStop.toFloat(),
                 rollBurst = phantom.clientRollBurst,
+                dashBurst = phantom.clientDashBurst,
             ),
         )
         phantom.clientImpactGust = null
         phantom.clientSharpStop = 0.0
         phantom.clientRollBurst = false
+        phantom.clientDashBurst = false
     }
 
     private val flightKeys = PhantomFlightKeys()
+    private val screamTap = PhantomScreamTap()
 
     private var promptKey = ""
     private var promptFlash = 0

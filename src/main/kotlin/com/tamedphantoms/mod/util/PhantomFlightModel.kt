@@ -19,6 +19,9 @@ import kotlin.math.sin
  * Пикирование без взмахов складывает крылья и разгоняет сильнее.
  * Рывок вверх — выход из петли не в горизонт, а почти отвесно, со сложенными крыльями
  * и толчком, который тратится на подъёме, как разгон пике.
+ * Сложенный рывок — двойное нажатие крика на крейсерской: крылья сложены, скорость
+ * в несколько крейсерских по прямой и ещё быстрее вниз. Набор высоты её возвращает
+ * к обычной, и крылья снова раскрываются. На тик это несколько чисел одного фантома.
  *
  * Знаки как у остальной позы фантома: тангаж плюс — нос вверх,
  * крен минус — то же направление, что стрейф влево.
@@ -63,6 +66,22 @@ class PhantomFlightModel {
         val rollMinTicks: Int = 6,
         /** Вода или лава: бонус не тает сам и не тает на наборе высоты. */
         val inLiquid: Boolean = false,
+        /** Двойное влево или вправо начинает бочку. Выключено — нажатие ничего не делает. */
+        val rollsEnabled: Boolean = true,
+        /** Двойное нажатие крика на крейсерской. */
+        val dashRequest: Boolean = false,
+        /** Сложенный рывок есть. Выключено — запрос ничего не делает. */
+        val dashEnabled: Boolean = true,
+        /** Во сколько раз крейсерской быстрее прямая. 4 — вчетверо, не +4. */
+        val dashMultiplier: Double = 4.0,
+        /** Сколько ещё крейсерских добавляется к множителю, когда нос вниз. */
+        val dashDiveExtra: Double = 2.0,
+        /** Сколько крейсерских скоростей пропадает за секунду набора высоты. */
+        val dashClimbDrain: Double = 1.5,
+        /** Блоков в секунду тихого снижения на прямой. Нос при этом остаётся ровным. */
+        val dashSink: Double = 0.3,
+        /** Нижняя доля крейсерской, с которой рывок ещё берётся. Выше 1.12 крейсерской он уже не обычный. */
+        val dashEntry: Double = 0.92,
     )
 
     data class Output(
@@ -136,6 +155,16 @@ class PhantomFlightModel {
     /** Этот тик заряженный оборот добавил скорость. */
     var rollBurst: Boolean = false
 
+    /**
+     * Сложенный рывок: крылья сложены, скорость держится кратной крейсерской.
+     * Кончается, когда набор высоты вернул обычную скорость, или на резком торможении.
+     */
+    var dashing: Boolean = false
+        private set
+
+    /** Этот тик рывок только что начался. */
+    var dashBurst: Boolean = false
+
     /** Скорость до того, как задний ход срезал бонус. 0 — резкого торможения не было. */
     var brakeSpeed: Double = 0.0
         private set
@@ -173,6 +202,15 @@ class PhantomFlightModel {
     private var zoomTarget = 0f
     private var zoomLoopLeft = 0f
     private var zoomGrace = 0
+    private var dashOn = true
+    private var dashMult = 4.0
+    private var dashExtra = 2.0
+    private var dashDrain = 1.5
+    private var dashSinkPerTick = 0.3 / 20.0
+    private var dashEntry = 0.92
+    private var rollsOn = true
+    private var stepInLiquid = false
+    private var stepMedium = Medium.AIR
 
     fun reset() {
         speed = 0.0
@@ -195,6 +233,7 @@ class PhantomFlightModel {
         rollBoost = 0.0
         stalled = false
         endZoom()
+        endDash()
     }
 
     /** Удар о стену гасит скорость и прерывает фигуры. Уже набранный бонус остаётся. */
@@ -204,6 +243,7 @@ class PhantomFlightModel {
         loopTurned = 0f
         abortRoll()
         endZoom()
+        endDash()
         pathPitch = wrap(pathPitch).coerceIn(-45f, 45f)
     }
 
@@ -211,7 +251,18 @@ class PhantomFlightModel {
         completedLoop = false
         zoomStarted = false
         rollBurst = false
+        dashBurst = false
         brakeSpeed = 0.0
+        dashOn = input.dashEnabled
+        dashMult = input.dashMultiplier
+        dashExtra = input.dashDiveExtra
+        dashDrain = input.dashClimbDrain
+        dashSinkPerTick = input.dashSink.coerceIn(0.0, 4.0) / 20.0
+        dashEntry = input.dashEntry.coerceIn(0.5, 1.0)
+        rollsOn = input.rollsEnabled
+        stepInLiquid = input.inLiquid
+        stepMedium = input.medium
+        if (!dashOn) endDash()
         boostLimit = input.rollBoostLimit.coerceIn(0.0, 64.0)
         boostStep = input.rollBoostStep.coerceIn(0.0, 8.0)
         climbDrain = input.rollClimbDrain.coerceAtLeast(0.0)
@@ -240,13 +291,14 @@ class PhantomFlightModel {
         val strafeOnly = abs(forward) <= FORWARD_EPS && abs(input.strafe) > FORWARD_EPS
 
         if (input.loopRequest && !looping && !zooming && flapping && speed >= vc * LOOP_ENTRY && abs(wrap(pathPitch)) < 50f) {
+            endDash()
             looping = true
             loopTurned = 0f
             loopDirection = 1f
             stalled = false
             abortRoll()
         }
-        if (input.rollRequest != 0 && rollTicks == 0 && !looping && speed >= vc * ROLL_ENTRY && !reversing) {
+        if (rollsOn && input.rollRequest != 0 && rollTicks == 0 && !looping && speed >= vc * ROLL_ENTRY && !reversing) {
             rollDirection = if (input.rollRequest > 0) -1f else 1f
             rollLeft = FULL_TURN
             rollSpan = ROLL_TICKS
@@ -260,16 +312,19 @@ class PhantomFlightModel {
             rollCharging = true
             if (zooming) zoomCharge = true
         }
+        beginDash(forward, vc, input.dashRequest)
 
         val tuckLimit = cap()
         val boostTuck = if (tuckLimit > 1.0E-6) (rollBoost / tuckLimit).toFloat().coerceIn(0f, 1f) else 0f
         val diveTuck = climb < 0f && !flapping && !reversing && speed > vc * 0.4
         val tuckTarget = when {
+            dashing -> 1f
             zooming -> 1f
             diveTuck -> 1f
             else -> boostTuck
         }
         val tuckRate = when {
+            dashing -> DASH_TUCK
             zooming -> ZOOM_TUCK
             !zooming && !diveTuck && boostTuck > 0f -> BOOST_TUCK
             tuckTarget > tuck -> TUCK_IN
@@ -277,13 +332,17 @@ class PhantomFlightModel {
         }
         tuck = approach(tuck, tuckTarget, tuckRate)
         if (input.zoomRequest && zoomReady && input.zoomBoost > 0.0 && !reversing) {
+            endDash()
             startZoom(vc, input.zoomBoost)
         }
         if (zoomGrace > 0) zoomGrace--
 
         if (strafeOnly && rollLeft <= 0f && !looping && !zooming) clearRollBoost()
 
-        if (reversing) this.noteSharpBrake()
+        if (reversing) {
+            this.noteSharpBrake()
+            endDash()
+        }
         if (reversing || (!flapping && !looping && !zooming && speed < vc * HOVER_SPEED && speed > -vc)) {
             return stepHover(input, vc, forward, climb)
         }
@@ -299,6 +358,7 @@ class PhantomFlightModel {
 
         val pitchRad = Math.toRadians(pathPitch.toDouble())
         var vertical = speed * sin(pitchRad)
+        if (dashing && climb == 0f && stepMedium != Medium.WATER) vertical -= dashSinkPerTick
         if (vertical > 0.0) vertical *= input.lift
         val along = speed * cos(pitchRad)
         val juke = if (rollTicks > 0) {
@@ -404,6 +464,10 @@ class PhantomFlightModel {
     }
 
     private fun stepSpeed(vc: Double, flapping: Boolean, forward: Float, climb: Float, yawDelta: Float) {
+        if (dashing) {
+            stepDashSpeed(vc, forward, climb, yawDelta)
+            return
+        }
         if (zooming) {
             // Импульс уже отдан. Потолок обычного полёта его не срезает, тяги по тикам нет.
             val floor = vc * ZOOM_END_SPEED
@@ -504,9 +568,62 @@ class PhantomFlightModel {
         rollTicks = 0
     }
 
-    /** Задний ход с любым бонусом — резкая остановка. Скорость запоминается до того, как бонус обнулится. */
+    /** Задний ход с бонусом бочки или сложенным рывком — резкая остановка. Скорость запоминается до сброса. */
     private fun noteSharpBrake() {
-        if (rollBoost > 0.05 && speed > 0.2 && brakeSpeed < speed) brakeSpeed = speed
+        val boosted = rollBoost > 0.05 || dashing
+        if (boosted && speed > 0.2 && brakeSpeed < speed) brakeSpeed = speed
+    }
+
+    /**
+     * Сложенный рывок. Один фантом и несколько чисел на тик, мир не читается.
+     * Прямая держит множитель крейсерской, снижение добавляет запас, набор высоты
+     * возвращает обычную скорость. Под водой догон такой же медленный, как у плавания.
+     * В лаве остаётся воздушный догон: лава и так летает воздушной моделью.
+     */
+    private fun beginDash(forward: Float, vc: Double, request: Boolean) {
+        if (!request || !dashOn || dashing) return
+        if (looping || zooming || rollLeft > 0f) return
+        if (forward <= FORWARD_EPS) return
+        if (speed < vc * dashEntry || speed > vc * DASH_TOP) return
+        dashing = true
+        dashBurst = true
+        tuck = 1f
+    }
+
+    private fun endDash() {
+        dashing = false
+    }
+
+    private fun stepDashSpeed(vc: Double, forward: Float, climb: Float, yawDelta: Float) {
+        val mult = dashMult.coerceIn(1.0, 16.0)
+        val extra = dashExtra.coerceIn(0.0, 16.0)
+        val liquid = stepMedium == Medium.WATER
+        val response = if (liquid) WATER_GRIP else DASH_RESPONSE
+        val added = if (climb < 0f) extra else 0.0
+        val target = vc * (mult + added)
+        when {
+            climb > 0f -> {
+                val pitchRad = Math.toRadians(pathPitch.toDouble())
+                speed -= GRAVITY * vc * sin(pitchRad).coerceAtLeast(0.0)
+                speed -= dashDrain.coerceIn(0.0, 16.0) / 20.0 * vc
+                if (speed <= vc * DASH_END) {
+                    speed = min(speed, vc)
+                    endDash()
+                }
+            }
+            forward > FORWARD_EPS || climb < 0f -> speed += (target - speed) * response
+            else -> {
+                speed -= GLIDE_DRAG * (speed - vc).coerceAtLeast(0.0)
+                if (speed <= vc * DASH_END) endDash()
+            }
+        }
+        if (!dashing) {
+            effort = approach(effort, 0f, 0.25f)
+            return
+        }
+        speed -= abs(yawDelta) / 90.0 * TURN_COST * speed
+        speed = speed.coerceIn(0.0, max(vc * (mult + extra), vc))
+        effort = approach(effort, 0f, 0.25f)
     }
 
     private fun clearRollBoost() {
@@ -534,6 +651,7 @@ class PhantomFlightModel {
     }
 
     private fun stepHover(input: Input, vc: Double, forward: Float, climb: Float): Output {
+        endDash()
         looping = false
         loopTurned = 0f
         stalled = false
@@ -555,6 +673,7 @@ class PhantomFlightModel {
     }
 
     private fun stepGround(input: Input, vc: Double): Output {
+        endDash()
         looping = false
         loopTurned = 0f
         abortRoll()
@@ -587,7 +706,33 @@ class PhantomFlightModel {
         val reversing = forward < -FORWARD_EPS
         val strafeOnly = abs(forward) <= FORWARD_EPS && abs(input.strafe) > FORWARD_EPS
         val halted = abs(forward) <= FORWARD_EPS && speed < vc * HOVER_SPEED && speed > -vc
-        if (reversing) this.noteSharpBrake()
+        beginDash(forward, vc, input.dashRequest)
+        if (dashing && !reversing) {
+            tuck = approach(tuck, 1f, DASH_TUCK)
+            stepDashSpeed(vc, forward, climb, input.yawDelta)
+            val aim = when {
+                climb > 0f -> 28f
+                climb < 0f -> -28f
+                else -> 0f
+            }
+            pathPitch = approach(wrap(pathPitch), aim, 2.2f)
+            val turnBank = (input.yawDelta * TURN_BANK * 1.4f).coerceIn(-MAX_TURN_BANK, MAX_TURN_BANK)
+            roll = approach(
+                wrap(roll),
+                (-input.strafe * PhantomFlightAttitude.BANK + turnBank).coerceIn(-MAX_TURN_BANK, MAX_TURN_BANK),
+                3f,
+            )
+            hover = approach(hover, 0f, 0.06f)
+            effort = approach(effort, 0f, 0.2f)
+            val along = speed * cos(Math.toRadians(pathPitch.toDouble()))
+            val drop = climb * vc * WATER_CLIMB
+            val side = input.strafe.coerceIn(-1f, 1f) * vc * STRAFE_SHARE * 0.7
+            return Output(along, side, drop)
+        }
+        if (reversing) {
+            this.noteSharpBrake()
+            endDash()
+        }
         if (reversing || strafeOnly || (halted && climb <= 0f)) clearRollBoost()
         val flapping = forward > FORWARD_EPS
         val diveTuck = climb < 0f && !flapping && !reversing
@@ -657,6 +802,11 @@ class PhantomFlightModel {
         const val ROLL_SELF_DECAY = 0.1 / 40.0
         /** Крылья догоняют долю бонуса медленнее, чем складываются в пике. */
         const val BOOST_TUCK = 0.025f
+        /** Выше этой доли крейсерской полёт уже не обычный: сложенный рывок с него не стартует. */
+        const val DASH_TOP = 1.12
+        const val DASH_END = 1.02
+        const val DASH_RESPONSE = 0.2
+        const val DASH_TUCK = 0.5f
 
         /** С этого угла петли (нос смотрит вниз) седоку предлагают рывок вверх. */
         const val ZOOM_WINDOW = 270f

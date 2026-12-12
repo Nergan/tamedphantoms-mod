@@ -614,6 +614,7 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
     var clientRollRequest: Int = 0
     var clientZoomRequest: Boolean = false
     var clientRollBoostRequest: Boolean = false
+    var clientDashRequest: Boolean = false
 
     /** На этом обороте ещё не набрано нужное число нажатий R. */
     val rollBoostReady: Boolean
@@ -637,6 +638,9 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
     /** Заряженный оборот только что добавил скорость. Забирает пакет пилота. */
     var clientRollBurst: Boolean = false
 
+    /** Сложенный рывок только что начался. Забирает пакет пилота. */
+    var clientDashBurst: Boolean = false
+
     private var impactWasHorizontal = false
 
     private var impactWasVertical = false
@@ -647,6 +651,15 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
     /** Клиент пилота: в петле можно рвануть вверх. */
     val zoomWindowOpen: Boolean
         get() = this.flightModel.zoomReady
+
+    /** Обычная крейсерская, не фигура: двойное нажатие крика может сложить крылья. */
+    fun dashOffer(): Boolean {
+        if (this.flightModel.dashing || this.flightModel.looping || this.flightModel.rolling || this.flightModel.zooming) {
+            return false
+        }
+        val ratio = this.airspeedRatio.toDouble()
+        return ratio >= ServerConfig.dashEntry() && ratio <= PhantomFlightModel.DASH_TOP
+    }
 
     /** Рывок начался: пилот сообщает серверу, тот показывает порыв ветра всем вокруг. */
     var zoomReadyToReport: Boolean = false
@@ -1951,22 +1964,31 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
                 medium = medium,
                 lift = lift,
                 loopRequest = this.clientLoopRequest,
-                rollRequest = this.clientRollRequest,
+                rollRequest = if (ServerConfig.barrelRollEnabled()) this.clientRollRequest else 0,
                 zoomRequest = this.clientZoomRequest,
                 zoomBoost = ServerConfig.zoomBoost(),
-                rollBoostRequest = this.clientRollBoostRequest,
-                rollBoostLimit = ServerConfig.rollBoostLimit(),
+                rollBoostRequest = this.clientRollBoostRequest && ServerConfig.barrelBoostEnabled(),
+                rollBoostLimit = if (ServerConfig.barrelBoostEnabled()) ServerConfig.rollBoostLimit() else 0.0,
                 rollBoostStep = ServerConfig.rollBoostStep(),
                 rollClimbDrain = ServerConfig.rollBoostClimbDrain() / 40.0,
                 rollSpin = ServerConfig.rollBoostSpin(),
                 rollMinTicks = ServerConfig.rollBoostMinTicks(),
                 inLiquid = inLiquid,
+                rollsEnabled = ServerConfig.barrelRollEnabled(),
+                dashRequest = this.clientDashRequest,
+                dashEnabled = ServerConfig.dashEnabled(),
+                dashMultiplier = ServerConfig.dashMultiplier(),
+                dashDiveExtra = ServerConfig.dashDiveExtra(),
+                dashClimbDrain = ServerConfig.dashClimbDrain(),
+                dashSink = ServerConfig.dashSink(),
+                dashEntry = ServerConfig.dashEntry(),
             ),
         )
         this.clientLoopRequest = false
         this.clientRollRequest = 0
         this.clientZoomRequest = false
         this.clientRollBoostRequest = false
+        this.clientDashRequest = false
         this.setRollBoost(this.flightModel.rollBoost.toFloat())
         if (this.flightModel.completedLoop && this.isOwnedBy(pilot)) {
             this.loopReadyToReport = true
@@ -1976,6 +1998,9 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
         }
         if (this.flightModel.rollBurst && this.isOwnedBy(pilot)) {
             this.clientRollBurst = true
+        }
+        if (this.flightModel.dashBurst && this.isOwnedBy(pilot)) {
+            this.clientDashBurst = true
         }
 
         // Корпус идёт по траектории. Выше предела наклона угол уходит в фигуру, его рисует рендерер.
@@ -2026,7 +2051,7 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
         this.impactWasHorizontal = this.horizontalCollision
         this.impactWasVertical = this.verticalCollision
         val brake = this.flightModel.brakeSpeed
-        val sharp = brake > 0.2 || (this.flightModel.rollBoost > 0.05 && before > 0.75 && after < before * 0.5)
+        val sharp = brake > 0.2 || ((this.flightModel.rollBoost > 0.05 || this.flightModel.dashing) && before > 0.75 && after < before * 0.5)
         if (sharp) {
             this.clientSharpStop = if (brake > 0.2) brake else before
         } else if (atCap && (freshWall || freshFloor) && before > 0.55) {

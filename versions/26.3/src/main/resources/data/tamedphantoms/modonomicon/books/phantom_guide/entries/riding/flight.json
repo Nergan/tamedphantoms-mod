@@ -49,6 +49,12 @@
       "id": "p7",
       "title": "",
       "text": "tamedphantoms.guide.page.flight.7"
+    },
+    {
+      "type": "modonomicon:text",
+      "id": "p8",
+      "title": "",
+      "text": "tamedphantoms.guide.page.flight.8"
     }
   ]
 }

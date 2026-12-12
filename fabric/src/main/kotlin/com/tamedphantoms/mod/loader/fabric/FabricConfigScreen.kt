@@ -98,6 +98,30 @@ object FabricConfigScreen {
         category.addEntry(whole(entries, "tamedphantoms.configuration.flight.roll_boost_min_ticks", server.rollMinTicksValue, ServerConfig.DEFAULT_ROLL_MIN_TICKS, 2, ServerConfig.MAX_ROLL_MIN_TICKS, remote) {
             server.rollMinTicksValue = it
         })
+        category.addEntry(toggle(entries, "tamedphantoms.configuration.flight.barrel_roll", server.barrelRollValue, false, remote) {
+            server.barrelRollValue = it
+        })
+        category.addEntry(toggle(entries, "tamedphantoms.configuration.flight.barrel_boost", server.barrelBoostValue, false, remote) {
+            server.barrelBoostValue = it
+        })
+        category.addEntry(toggle(entries, "tamedphantoms.configuration.flight.dash", server.dashValue, true, remote) {
+            server.dashValue = it
+        })
+        category.addEntry(decimal(entries, "tamedphantoms.configuration.flight.dash_multiplier", server.dashMultiplierValue, ServerConfig.DEFAULT_DASH_MULTIPLIER, 1.0, ServerConfig.MAX_DASH_MULTIPLIER, remote) {
+            server.dashMultiplierValue = it
+        })
+        category.addEntry(decimal(entries, "tamedphantoms.configuration.flight.dash_dive_extra", server.dashDiveExtraValue, ServerConfig.DEFAULT_DASH_DIVE_EXTRA, 0.0, ServerConfig.MAX_DASH_DIVE_EXTRA, remote) {
+            server.dashDiveExtraValue = it
+        })
+        category.addEntry(decimal(entries, "tamedphantoms.configuration.flight.dash_climb_drain", server.dashClimbDrainValue, ServerConfig.DEFAULT_DASH_CLIMB_DRAIN, 0.0, ServerConfig.MAX_DASH_CLIMB_DRAIN, remote) {
+            server.dashClimbDrainValue = it
+        })
+        category.addEntry(decimal(entries, "tamedphantoms.configuration.flight.dash_sink", server.dashSinkValue, ServerConfig.DEFAULT_DASH_SINK, 0.0, ServerConfig.MAX_DASH_SINK, remote) {
+            server.dashSinkValue = it
+        })
+        category.addEntry(decimal(entries, "tamedphantoms.configuration.flight.dash_entry", server.dashEntryValue, ServerConfig.DEFAULT_DASH_ENTRY, ServerConfig.MIN_DASH_ENTRY, 1.0, remote) {
+            server.dashEntryValue = it
+        })
         category.addEntry(slider(entries, "tamedphantoms.configuration.flight.camera_horizon_hold", client.horizonHold, ClientConfig.DEFAULT_HORIZON_HOLD, ClientConfig.MAX_HORIZON_HOLD) {
             client.horizonHold = it
         })
@@ -136,6 +160,19 @@ object FabricConfigScreen {
         save: (String) -> Unit,
     ) = entries.startStrField(Component.translatable(key), value)
         .setDefaultValue(default)
+        .setSaveConsumer { if (!locked) save(it) }
+        .build()
+
+    private fun toggle(
+        entries: ConfigEntryBuilder,
+        key: String,
+        value: Boolean,
+        default: Boolean,
+        locked: Boolean,
+        save: (Boolean) -> Unit,
+    ) = entries.startBooleanToggle(Component.translatable(key), value)
+        .setDefaultValue(default)
+        .setTooltip(Component.translatable("$key.tooltip"))
         .setSaveConsumer { if (!locked) save(it) }
         .build()
 

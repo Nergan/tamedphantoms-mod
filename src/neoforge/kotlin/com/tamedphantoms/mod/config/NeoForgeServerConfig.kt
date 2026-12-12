@@ -45,6 +45,14 @@ class NeoForgeServerConfig(builder: ModConfigSpec.Builder) {
                 override fun rollBoostClimbDrain() = cfg.rollClimbDrain?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_ROLL_CLIMB_DRAIN
                 override fun rollBoostSpin() = cfg.rollSpin?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_ROLL_SPIN
                 override fun rollBoostMinTicks() = cfg.rollMinTicks?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_ROLL_MIN_TICKS
+                override fun barrelRollEnabled() = cfg.barrelRoll?.takeIf { SPEC.isLoaded }?.get() ?: false
+                override fun barrelBoostEnabled() = cfg.barrelBoost?.takeIf { SPEC.isLoaded }?.get() ?: false
+                override fun dashEnabled() = cfg.dash?.takeIf { SPEC.isLoaded }?.get() ?: true
+                override fun dashMultiplier() = cfg.dashMultiplier?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_DASH_MULTIPLIER
+                override fun dashDiveExtra() = cfg.dashDiveExtra?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_DASH_DIVE_EXTRA
+                override fun dashClimbDrain() = cfg.dashClimbDrain?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_DASH_CLIMB_DRAIN
+                override fun dashSink() = cfg.dashSink?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_DASH_SINK
+                override fun dashEntry() = cfg.dashEntry?.takeIf { SPEC.isLoaded }?.get() ?: ServerConfig.DEFAULT_DASH_ENTRY
             }
         }
     }
@@ -65,6 +73,14 @@ class NeoForgeServerConfig(builder: ModConfigSpec.Builder) {
     val rollClimbDrain: ModConfigSpec.DoubleValue?
     val rollSpin: ModConfigSpec.DoubleValue?
     val rollMinTicks: ModConfigSpec.IntValue?
+    val barrelRoll: ModConfigSpec.BooleanValue?
+    val barrelBoost: ModConfigSpec.BooleanValue?
+    val dash: ModConfigSpec.BooleanValue?
+    val dashMultiplier: ModConfigSpec.DoubleValue?
+    val dashDiveExtra: ModConfigSpec.DoubleValue?
+    val dashClimbDrain: ModConfigSpec.DoubleValue?
+    val dashSink: ModConfigSpec.DoubleValue?
+    val dashEntry: ModConfigSpec.DoubleValue?
 
     init {
         builder.push("taming")
@@ -190,6 +206,69 @@ class NeoForgeServerConfig(builder: ModConfigSpec.Builder) {
                 )
                 .translation("$KEY_PREFIX.flight.roll_boost_min_ticks")
                 .defineInRange("roll_boost_min_ticks", ServerConfig.DEFAULT_ROLL_MIN_TICKS, 2, ServerConfig.MAX_ROLL_MIN_TICKS)
+            barrelRoll = builder
+                .comment(
+                    "Двойное нажатие бочки влево или вправо вообще запускает бочку.",
+                    "Выключено — двойное влево или вправо ничего не делает. По умолчанию выключено.",
+                    "Заряд бочки этим не включается: у него свой переключатель.",
+                )
+                .translation("$KEY_PREFIX.flight.barrel_roll")
+                .define("barrel_roll", false)
+            barrelBoost = builder
+                .comment(
+                    "Во время бочки клавиша крика добавляет скорость.",
+                    "Выключено — бочка, если она включена, только крутится: подсказки нет и скорости нет.",
+                    "По умолчанию выключено. Числа заряда ниже при этом сохраняются и применяются, когда заряд включён.",
+                    "Сложенный рывок с этим не спорит: оба приёма можно включить вместе.",
+                )
+                .translation("$KEY_PREFIX.flight.barrel_boost")
+                .define("barrel_boost", false)
+            dash = builder
+                .comment(
+                    "Сложенный рывок. На крейсерской скорости двойное нажатие клавиши крика",
+                    "складывает крылья и разгоняет фантома. Подсказки нет.",
+                    "По умолчанию включено. Выключено — двойное нажатие на крейсерской остаётся крику аддона.",
+                )
+                .translation("$KEY_PREFIX.flight.dash")
+                .define("dash", true)
+            dashMultiplier = builder
+                .comment(
+                    "Во сколько раз крейсерской быстрее прямая в сложенном рывке.",
+                    "4.0 — в четыре раза, а не на четыре блока за тик. 1.0 — рывок не быстрее обычного полёта.",
+                )
+                .translation("$KEY_PREFIX.flight.dash_multiplier")
+                .defineInRange("dash_multiplier", ServerConfig.DEFAULT_DASH_MULTIPLIER, 1.0, ServerConfig.MAX_DASH_MULTIPLIER)
+            dashDiveExtra = builder
+                .comment(
+                    "Сколько ещё крейсерских добавляется к множителю, когда седок снижает фантома.",
+                    "2.0 при множителе 4.0 — вниз в шесть раз быстрее обычной крейсерской.",
+                    "0 — вниз так же быстро, как по прямой.",
+                )
+                .translation("$KEY_PREFIX.flight.dash_dive_extra")
+                .defineInRange("dash_dive_extra", ServerConfig.DEFAULT_DASH_DIVE_EXTRA, 0.0, ServerConfig.MAX_DASH_DIVE_EXTRA)
+            dashClimbDrain = builder
+                .comment(
+                    "Сколько крейсерских скоростей пропадает за секунду, пока в рывке набирают высоту.",
+                    "1.5 — с четырёх крейсерских к одной примерно за две секунды, и тогда крылья раскрываются.",
+                    "0 — скорость на подъёме тает только из-за самого набора, без отдельной потери.",
+                )
+                .translation("$KEY_PREFIX.flight.dash_climb_drain")
+                .defineInRange("dash_climb_drain", ServerConfig.DEFAULT_DASH_CLIMB_DRAIN, 0.0, ServerConfig.MAX_DASH_CLIMB_DRAIN)
+            dashSink = builder
+                .comment(
+                    "Насколько плавно фантом теряет высоту на прямой в сложенном рывке, блоков в секунду.",
+                    "0.3 — едва заметно, нос при этом остаётся ровным. Набор высоты это снижение отменяет.",
+                    "0 — на прямой высота не тает.",
+                )
+                .translation("$KEY_PREFIX.flight.dash_sink")
+                .defineInRange("dash_sink", ServerConfig.DEFAULT_DASH_SINK, 0.0, ServerConfig.MAX_DASH_SINK)
+            dashEntry = builder
+                .comment(
+                    "С какой доли обычной крейсерской ещё можно начать сложенный рывок.",
+                    "0.92 — почти полная обычная скорость. Выше 1.12 крейсерской, например из пике, рывок не берётся.",
+                )
+                .translation("$KEY_PREFIX.flight.dash_entry")
+                .defineInRange("dash_entry", ServerConfig.DEFAULT_DASH_ENTRY, ServerConfig.MIN_DASH_ENTRY, 1.0)
         } else {
             zoomBoost = null
             rollBoostLimit = null
@@ -197,6 +276,14 @@ class NeoForgeServerConfig(builder: ModConfigSpec.Builder) {
             rollClimbDrain = null
             rollSpin = null
             rollMinTicks = null
+            barrelRoll = null
+            barrelBoost = null
+            dash = null
+            dashMultiplier = null
+            dashDiveExtra = null
+            dashClimbDrain = null
+            dashSink = null
+            dashEntry = null
         }
 
         builder.pop()

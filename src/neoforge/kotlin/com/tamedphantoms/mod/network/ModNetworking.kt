@@ -24,7 +24,7 @@ object ModNetworking {
 
     private fun onRegisterPayloadHandlers(event: RegisterPayloadHandlersEvent) {
         // У сборки с рывком из петли свой канал: версия отличает её от старых клиентов и серверов.
-        val registrar = event.registrar(if (RideExtras.enabled) "10" else "7")
+        val registrar = event.registrar(if (RideExtras.enabled) "11" else "7")
 
         if (RideExtras.enabled) {
             registrar.playToServer(
@@ -58,6 +58,9 @@ object ModNetworking {
                     if (payload.rollBurst) {
                         TamedPhantomsApi.rollBurst(vehicle)
                         PhantomZoomBurst.onRoll(vehicle)
+                    }
+                    if (payload.dashBurst) {
+                        PhantomZoomBurst.onDash(vehicle)
                     }
                 }
             }

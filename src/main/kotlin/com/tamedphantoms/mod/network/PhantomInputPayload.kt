@@ -33,6 +33,8 @@ data class PhantomInputPayload(
     val sharpSpeed: Float = 0f,
     /** Заряженный оборот только что добавил скорость. */
     val rollBurst: Boolean = false,
+    /** Сложенный рывок только что начался. */
+    val dashBurst: Boolean = false,
 ) : CustomPacketPayload {
 
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
@@ -60,6 +62,7 @@ data class PhantomInputPayload(
                 buf.writeBoolean(payload.sharpStop)
                 buf.writeFloat(payload.sharpSpeed)
                 buf.writeBoolean(payload.rollBurst)
+                buf.writeBoolean(payload.dashBurst)
             },
             { buf ->
                 PhantomInputPayload(
@@ -79,6 +82,7 @@ data class PhantomInputPayload(
                     buf.readFloat(),
                     buf.readBoolean(),
                     buf.readFloat(),
+                    buf.readBoolean(),
                     buf.readBoolean(),
                 )
             },

@@ -19,6 +19,7 @@ object PhantomZoomBurst {
 
     private val lastBurst = WeakHashMap<TamedPhantomEntity, Long>()
     private val lastRoll = WeakHashMap<TamedPhantomEntity, Long>()
+    private val lastDash = WeakHashMap<TamedPhantomEntity, Long>()
 
     fun onRequest(player: Player) {
         val phantom = player.vehicle as? TamedPhantomEntity ?: return
@@ -64,6 +65,30 @@ object PhantomZoomBurst {
             SoundSource.NEUTRAL,
             0.62f,
             1.05f + phantom.random.nextFloat() * 0.16f,
+        )
+    }
+
+    /**
+     * Тот же порыв, что у рывка из петли: сложенный рывок только что начался.
+     * Крик аддона от этого не замолкает — это не заряд бочки.
+     */
+    fun onDash(phantom: TamedPhantomEntity) {
+        val level = phantom.level() as? ServerLevel ?: return
+        val now = level.gameTime
+        val previous = lastDash[phantom]
+        if (previous != null && now - previous < COOLDOWN_TICKS) return
+        lastDash[phantom] = now
+        val tip = phantom.tailTip()
+        level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, tip.x, tip.y, tip.z, 1, 0.0, 0.0, 0.0, 0.0)
+        level.playSound(
+            null,
+            tip.x,
+            tip.y,
+            tip.z,
+            SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),
+            SoundSource.NEUTRAL,
+            1.0f,
+            0.9f + phantom.random.nextFloat() * 0.2f,
         )
     }
 }

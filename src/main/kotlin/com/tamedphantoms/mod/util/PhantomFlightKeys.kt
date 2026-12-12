@@ -107,3 +107,45 @@ class PhantomFlightKeys(private val window: Int = DOUBLE_TAP_TICKS) {
         private const val RIGHT = 3
     }
 }
+
+/**
+ * Двойное нажатие клавиши крика. Окно то же, что у петли и бочки.
+ * Первое нажатие на крейсерской ждёт второе и только потом становится криком.
+ */
+class PhantomScreamTap(private val window: Int = PhantomFlightKeys.DOUBLE_TAP_TICKS) {
+    private var last = NEVER
+    private var holdUntil = NEVER
+
+    /** true — это второе нажатие, его забирает сложенный рывок. */
+    fun onPress(now: Int, eligible: Boolean): Boolean {
+        if (!eligible) {
+            clear()
+            return false
+        }
+        val hit = now - last <= window
+        if (hit) {
+            clear()
+            return true
+        }
+        last = now
+        holdUntil = now + window
+        return false
+    }
+
+    /** Одиночное нажатие дождалось окна. */
+    fun takeScream(now: Int): Boolean {
+        if (holdUntil == NEVER || now < holdUntil) return false
+        holdUntil = NEVER
+        last = NEVER
+        return true
+    }
+
+    fun clear() {
+        last = NEVER
+        holdUntil = NEVER
+    }
+
+    private companion object {
+        const val NEVER = Int.MIN_VALUE / 2
+    }
+}

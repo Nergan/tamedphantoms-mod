@@ -497,4 +497,111 @@ class PhantomFlightModelTest {
         assertFalse(model.rolling)
         return model
     }
+
+    @Test
+    @DisplayName("На крейсерской сложенный рывок держит четыре скорости, нос ровный, высота чуть тает")
+    fun foldedDashHoldsCruiseMultiple() {
+        val model = PhantomFlightModel()
+        cruise(model, 40)
+        val started = model.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertTrue(model.dashing)
+        assertTrue(model.dashBurst)
+        assertTrue(model.tuck > 0.99f, "tuck ${model.tuck}")
+        var vertical = started.vertical
+        repeat(19) { vertical = model.step(Input(1f, 0f, 0f, vc)).vertical }
+        assertFalse(model.dashBurst)
+        assertTrue(model.speed > vc * 3.5, "speed ${model.speed}")
+        assertTrue(model.speed <= vc * 4.0 + 1.0E-6, "speed ${model.speed}")
+        assertTrue(vertical < 0.0, "vertical $vertical")
+        assertTrue(abs(model.pathPitch) < 5f, "pitch ${model.pathPitch}")
+    }
+
+    @Test
+    @DisplayName("Снижение в рывке быстрее прямой")
+    fun foldedDashDiveIsFaster() {
+        fun run(climb: Float): Double {
+            val model = PhantomFlightModel()
+            cruise(model, 40)
+            repeat(15) { model.step(Input(1f, 0f, climb, vc, dashRequest = true)) }
+            return model.speed
+        }
+        assertTrue(run(-1f) > run(0f))
+    }
+
+    @Test
+    @DisplayName("Набор высоты возвращает обычную скорость и раскрывает крылья")
+    fun foldedDashClimbEnds() {
+        val model = PhantomFlightModel()
+        cruise(model, 40)
+        repeat(25) { model.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+        assertTrue(model.dashing)
+        var guard = 0
+        while (model.dashing && guard++ < 200) {
+            model.step(Input(1f, 0f, 1f, vc))
+        }
+        assertFalse(model.dashing, "still dashing after $guard")
+        assertTrue(model.speed <= vc * 1.02, "speed ${model.speed}")
+        model.step(Input(1f, 0f, 1f, vc))
+        assertTrue(model.tuck < 0.95f, "tuck ${model.tuck}")
+    }
+
+    @Test
+    @DisplayName("Задний ход из рывка запоминает резкое торможение и выходит из рывка")
+    fun foldedDashReverseBrakes() {
+        val model = PhantomFlightModel()
+        cruise(model, 40)
+        model.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        model.step(Input(-1f, 0f, 0f, vc))
+        assertFalse(model.dashing)
+        assertTrue(model.brakeSpeed > 0.2, "brake ${model.brakeSpeed}")
+    }
+
+    @Test
+    @DisplayName("Ниже крейсерской и из пике рывок не берётся")
+    fun foldedDashNeedsOrdinaryCruise() {
+        val slow = PhantomFlightModel()
+        cruise(slow, 8)
+        assertTrue(slow.speed < vc * 0.92, "slow ${slow.speed}")
+        slow.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertFalse(slow.dashing)
+
+        val stoop = PhantomFlightModel()
+        cruise(stoop, 40)
+        repeat(80) { stoop.step(Input(0f, 0f, -1f, vc)) }
+        assertTrue(stoop.speed > vc * PhantomFlightModel.DASH_TOP, "stoop ${stoop.speed}")
+        stoop.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertFalse(stoop.dashing)
+    }
+
+    @Test
+    @DisplayName("Выключенный рывок и выключенная бочка не начинаются")
+    fun dashAndRollCanBeDisabled() {
+        val dash = PhantomFlightModel()
+        cruise(dash, 40)
+        dash.step(Input(1f, 0f, 0f, vc, dashRequest = true, dashEnabled = false))
+        assertFalse(dash.dashing)
+
+        val roll = PhantomFlightModel()
+        cruise(roll, 40)
+        roll.step(Input(1f, 0f, 0f, vc, rollRequest = 1, rollsEnabled = false))
+        assertFalse(roll.rolling)
+    }
+
+    @Test
+    @DisplayName("Под водой рывок догоняет медленнее и крылья остаются сложенными")
+    fun foldedDashInWaterIsSlower() {
+        fun run(medium: PhantomFlightModel.Medium): PhantomFlightModel {
+            val model = PhantomFlightModel()
+            repeat(40) { model.step(Input(1f, 0f, 0f, vc, medium = medium)) }
+            assertTrue(model.speed >= vc * 0.92, "entry ${model.speed} $medium")
+            repeat(8) { model.step(Input(1f, 0f, 0f, vc, medium = medium, dashRequest = true)) }
+            assertTrue(model.dashing)
+            assertTrue(model.tuck > 0.9f, "tuck ${model.tuck}")
+            return model
+        }
+        val air = run(PhantomFlightModel.Medium.AIR)
+        val water = run(PhantomFlightModel.Medium.WATER)
+        assertTrue(water.speed < air.speed, "water ${water.speed} air ${air.speed}")
+    }
+
 }

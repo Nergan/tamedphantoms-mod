@@ -99,6 +99,14 @@ object FabricSettings {
         server.rollClimbDrainValue,
         server.rollSpinValue,
         server.rollMinTicksValue,
+        server.barrelRollValue,
+        server.barrelBoostValue,
+        server.dashValue,
+        server.dashMultiplierValue,
+        server.dashDiveExtraValue,
+        server.dashClimbDrainValue,
+        server.dashSinkValue,
+        server.dashEntryValue,
     )
 
     fun apply(payload: PhantomServerSettingsPayload) {
@@ -118,6 +126,14 @@ object FabricSettings {
         server.rollClimbDrainValue = payload.rollBoostClimbDrain
         server.rollSpinValue = payload.rollBoostSpin
         server.rollMinTicksValue = payload.rollBoostMinTicks
+        server.barrelRollValue = payload.barrelRoll
+        server.barrelBoostValue = payload.barrelBoost
+        server.dashValue = payload.dash
+        server.dashMultiplierValue = payload.dashMultiplier
+        server.dashDiveExtraValue = payload.dashDiveExtra
+        server.dashClimbDrainValue = payload.dashClimbDrain
+        server.dashSinkValue = payload.dashSink
+        server.dashEntryValue = payload.dashEntry
     }
 
     private fun clientFile(): Path = FabricLoader.getInstance().configDir.resolve("tamedphantoms-client.toml")
@@ -188,6 +204,14 @@ object FabricSettings {
         var rollClimbDrainValue: Double = ServerConfig.DEFAULT_ROLL_CLIMB_DRAIN
         var rollSpinValue: Double = ServerConfig.DEFAULT_ROLL_SPIN
         var rollMinTicksValue: Int = ServerConfig.DEFAULT_ROLL_MIN_TICKS
+        var barrelRollValue: Boolean = false
+        var barrelBoostValue: Boolean = false
+        var dashValue: Boolean = true
+        var dashMultiplierValue: Double = ServerConfig.DEFAULT_DASH_MULTIPLIER
+        var dashDiveExtraValue: Double = ServerConfig.DEFAULT_DASH_DIVE_EXTRA
+        var dashClimbDrainValue: Double = ServerConfig.DEFAULT_DASH_CLIMB_DRAIN
+        var dashSinkValue: Double = ServerConfig.DEFAULT_DASH_SINK
+        var dashEntryValue: Double = ServerConfig.DEFAULT_DASH_ENTRY
 
         override fun tameItemId() = tameItem
         override fun releaseItemId() = releaseItem
@@ -205,6 +229,14 @@ object FabricSettings {
         override fun rollBoostClimbDrain() = rollClimbDrainValue
         override fun rollBoostSpin() = rollSpinValue
         override fun rollBoostMinTicks() = rollMinTicksValue
+        override fun barrelRollEnabled() = barrelRollValue
+        override fun barrelBoostEnabled() = barrelBoostValue
+        override fun dashEnabled() = dashValue
+        override fun dashMultiplier() = dashMultiplierValue
+        override fun dashDiveExtra() = dashDiveExtraValue
+        override fun dashClimbDrain() = dashClimbDrainValue
+        override fun dashSink() = dashSinkValue
+        override fun dashEntry() = dashEntryValue
 
         fun read(values: Map<String, String>) {
             tameItem = values["taming.tame_item"] ?: tameItem
@@ -222,6 +254,14 @@ object FabricSettings {
                 rollClimbDrainValue = values.double("flight.roll_boost_climb_drain", rollClimbDrainValue)
                 rollSpinValue = values.double("flight.roll_boost_spin", rollSpinValue)
                 rollMinTicksValue = values.int("flight.roll_boost_min_ticks", rollMinTicksValue)
+                barrelRollValue = values.bool("flight.barrel_roll", barrelRollValue)
+                barrelBoostValue = values.bool("flight.barrel_boost", barrelBoostValue)
+                dashValue = values.bool("flight.dash", dashValue)
+                dashMultiplierValue = values.double("flight.dash_multiplier", dashMultiplierValue)
+                dashDiveExtraValue = values.double("flight.dash_dive_extra", dashDiveExtraValue)
+                dashClimbDrainValue = values.double("flight.dash_climb_drain", dashClimbDrainValue)
+                dashSinkValue = values.double("flight.dash_sink", dashSinkValue)
+                dashEntryValue = values.double("flight.dash_entry", dashEntryValue)
             }
             insomnia = values.int("spawning.insomnia_days", insomnia)
             groupMultiplier = values.double("spawning.phantom_group_multiplier", groupMultiplier)
@@ -237,7 +277,15 @@ object FabricSettings {
                         "roll_boost_step = $rollBoostStepValue\n" +
                         "roll_boost_climb_drain = $rollClimbDrainValue\n" +
                         "roll_boost_spin = $rollSpinValue\n" +
-                        "roll_boost_min_ticks = $rollMinTicksValue\n"
+                        "roll_boost_min_ticks = $rollMinTicksValue\n" +
+                        "barrel_roll = $barrelRollValue\n" +
+                        "barrel_boost = $barrelBoostValue\n" +
+                        "dash = $dashValue\n" +
+                        "dash_multiplier = $dashMultiplierValue\n" +
+                        "dash_dive_extra = $dashDiveExtraValue\n" +
+                        "dash_climb_drain = $dashClimbDrainValue\n" +
+                        "dash_sink = $dashSinkValue\n" +
+                        "dash_entry = $dashEntryValue\n"
                 } else {
                     ""
                 }

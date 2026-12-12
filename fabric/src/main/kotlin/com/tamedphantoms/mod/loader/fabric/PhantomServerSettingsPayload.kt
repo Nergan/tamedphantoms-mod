@@ -26,6 +26,14 @@ data class PhantomServerSettingsPayload(
     val rollBoostClimbDrain: Double = ServerConfig.DEFAULT_ROLL_CLIMB_DRAIN,
     val rollBoostSpin: Double = ServerConfig.DEFAULT_ROLL_SPIN,
     val rollBoostMinTicks: Int = ServerConfig.DEFAULT_ROLL_MIN_TICKS,
+    val barrelRoll: Boolean = false,
+    val barrelBoost: Boolean = false,
+    val dash: Boolean = true,
+    val dashMultiplier: Double = ServerConfig.DEFAULT_DASH_MULTIPLIER,
+    val dashDiveExtra: Double = ServerConfig.DEFAULT_DASH_DIVE_EXTRA,
+    val dashClimbDrain: Double = ServerConfig.DEFAULT_DASH_CLIMB_DRAIN,
+    val dashSink: Double = ServerConfig.DEFAULT_DASH_SINK,
+    val dashEntry: Double = ServerConfig.DEFAULT_DASH_ENTRY,
 ) : CustomPacketPayload {
 
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
@@ -53,6 +61,14 @@ data class PhantomServerSettingsPayload(
                     buf.writeDouble(payload.rollBoostClimbDrain)
                     buf.writeDouble(payload.rollBoostSpin)
                     buf.writeVarInt(payload.rollBoostMinTicks)
+                    buf.writeBoolean(payload.barrelRoll)
+                    buf.writeBoolean(payload.barrelBoost)
+                    buf.writeBoolean(payload.dash)
+                    buf.writeDouble(payload.dashMultiplier)
+                    buf.writeDouble(payload.dashDiveExtra)
+                    buf.writeDouble(payload.dashClimbDrain)
+                    buf.writeDouble(payload.dashSink)
+                    buf.writeDouble(payload.dashEntry)
                 }
             },
             { buf ->
@@ -74,6 +90,14 @@ data class PhantomServerSettingsPayload(
                     if (extras) buf.readDouble() else ServerConfig.DEFAULT_ROLL_CLIMB_DRAIN,
                     if (extras) buf.readDouble() else ServerConfig.DEFAULT_ROLL_SPIN,
                     if (extras) buf.readVarInt() else ServerConfig.DEFAULT_ROLL_MIN_TICKS,
+                    if (extras) buf.readBoolean() else false,
+                    if (extras) buf.readBoolean() else false,
+                    if (extras) buf.readBoolean() else true,
+                    if (extras) buf.readDouble() else ServerConfig.DEFAULT_DASH_MULTIPLIER,
+                    if (extras) buf.readDouble() else ServerConfig.DEFAULT_DASH_DIVE_EXTRA,
+                    if (extras) buf.readDouble() else ServerConfig.DEFAULT_DASH_CLIMB_DRAIN,
+                    if (extras) buf.readDouble() else ServerConfig.DEFAULT_DASH_SINK,
+                    if (extras) buf.readDouble() else ServerConfig.DEFAULT_DASH_ENTRY,
                 )
             },
         )

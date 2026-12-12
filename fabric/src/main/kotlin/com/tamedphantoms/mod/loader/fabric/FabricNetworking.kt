@@ -58,6 +58,9 @@ object FabricNetworking {
                         TamedPhantomsApi.rollBurst(vehicle)
                         PhantomZoomBurst.onRoll(vehicle)
                     }
+                    if (payload.dashBurst) {
+                        PhantomZoomBurst.onDash(vehicle)
+                    }
                 }
             }
         }

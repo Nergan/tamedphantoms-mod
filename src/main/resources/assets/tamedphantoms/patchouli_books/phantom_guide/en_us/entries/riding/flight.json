@@ -31,6 +31,10 @@
     {
       "type": "patchouli:text",
       "text": "tamedphantoms.guide.page.flight.7"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "tamedphantoms.guide.page.flight.8"
     }
   ]
 }

@@ -30,6 +30,14 @@ object ServerConfig {
         fun rollBoostClimbDrain(): Double = DEFAULT_ROLL_CLIMB_DRAIN
         fun rollBoostSpin(): Double = DEFAULT_ROLL_SPIN
         fun rollBoostMinTicks(): Int = DEFAULT_ROLL_MIN_TICKS
+        fun barrelRollEnabled(): Boolean = false
+        fun barrelBoostEnabled(): Boolean = false
+        fun dashEnabled(): Boolean = true
+        fun dashMultiplier(): Double = DEFAULT_DASH_MULTIPLIER
+        fun dashDiveExtra(): Double = DEFAULT_DASH_DIVE_EXTRA
+        fun dashClimbDrain(): Double = DEFAULT_DASH_CLIMB_DRAIN
+        fun dashSink(): Double = DEFAULT_DASH_SINK
+        fun dashEntry(): Double = DEFAULT_DASH_ENTRY
     }
 
     const val DEFAULT_ZOOM_BOOST = 8.0
@@ -46,6 +54,18 @@ object ServerConfig {
     const val MIN_ROLL_SPIN = 0.5
     const val DEFAULT_ROLL_MIN_TICKS = 6
     const val MAX_ROLL_MIN_TICKS = 16
+    const val DEFAULT_DASH_MULTIPLIER = 4.0
+    const val MAX_DASH_MULTIPLIER = 16.0
+    const val DEFAULT_DASH_DIVE_EXTRA = 2.0
+    const val MAX_DASH_DIVE_EXTRA = 16.0
+    /** Сколько крейсерских скоростей пропадает за секунду набора высоты в сложенном рывке. */
+    const val DEFAULT_DASH_CLIMB_DRAIN = 1.5
+    const val MAX_DASH_CLIMB_DRAIN = 16.0
+    /** Блоков в секунду тихого снижения на прямой. Нос при этом остаётся ровным. */
+    const val DEFAULT_DASH_SINK = 0.3
+    const val MAX_DASH_SINK = 4.0
+    const val DEFAULT_DASH_ENTRY = 0.92
+    const val MIN_DASH_ENTRY = 0.5
 
     var settings: Settings = Defaults
 
@@ -82,6 +102,26 @@ object ServerConfig {
 
     /** Самый короткий оборот набора, в тиках. */
     fun rollBoostMinTicks(): Int = settings.rollBoostMinTicks().coerceIn(2, MAX_ROLL_MIN_TICKS)
+
+    /** Двойное влево или вправо делает бочку. Выключено — нажатие ничего не делает. */
+    fun barrelRollEnabled(): Boolean = settings.barrelRollEnabled()
+
+    /** Заряд бочки клавишей крика. Выключено — бочка, если она включена, только крутится. */
+    fun barrelBoostEnabled(): Boolean = settings.barrelBoostEnabled()
+
+    /** Сложенный рывок с двойного нажатия крика на крейсерской. */
+    fun dashEnabled(): Boolean = settings.dashEnabled()
+
+    /** Во сколько раз крейсерской быстрее прямая. 4 — вчетверо, не плюс четыре блока. */
+    fun dashMultiplier(): Double = settings.dashMultiplier().coerceIn(1.0, MAX_DASH_MULTIPLIER)
+
+    fun dashDiveExtra(): Double = settings.dashDiveExtra().coerceIn(0.0, MAX_DASH_DIVE_EXTRA)
+
+    fun dashClimbDrain(): Double = settings.dashClimbDrain().coerceIn(0.0, MAX_DASH_CLIMB_DRAIN)
+
+    fun dashSink(): Double = settings.dashSink().coerceIn(0.0, MAX_DASH_SINK)
+
+    fun dashEntry(): Double = settings.dashEntry().coerceIn(MIN_DASH_ENTRY, 1.0)
 
     private var cachedTameItemId: String? = null
     private var cachedTameItem: Item? = null
