@@ -130,7 +130,8 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel(root) {
         }
 
         // Сложенные назад крылья: пике со сложенными крыльями и быстрый полёт.
-        // В рывке тот же вес доли уводит крыло вдоль тела, а не на полпути назад.
+        // У кончика свой yRot поверх основания. В рывке основание уходит вдоль бока,
+        // а кончик добавляет немного: вместе около прямого угла. Больше — кончики скрещиваются.
         val fold = Mth.lerp(partial, pet.wingSweepO, pet.wingSweep).coerceIn(0f, 1f) * (1f - crawl)
         val dashPose = pet.dashRunning()
         val sweepBase = if (dashPose) SWEEP_BASE_DASH else SWEEP_BASE
@@ -286,9 +287,12 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel(root) {
         private const val SWEEP_BASE = 0.95f
         private const val SWEEP_TIP = 0.6f
         private const val TUCK_TIP_DOWN = 0.2f
-        /** Рывок прижимает крыло к телу: основание вдоль корпуса, кончик дальше и ниже. */
-        private const val SWEEP_BASE_DASH = 1.65f
-        private const val SWEEP_TIP_DASH = 1.45f
-        private const val TUCK_TIP_DOWN_DASH = 0.85f
+        /**
+         * Рывок. Основание ~77° назад, кончик ещё ~13° в своих осях.
+         * Сумма около 90°: крыло вдоль хвоста и на своей стороне тела.
+         */
+        private const val SWEEP_BASE_DASH = 1.35f
+        private const val SWEEP_TIP_DASH = 0.22f
+        private const val TUCK_TIP_DOWN_DASH = 0.15f
     }
 }
