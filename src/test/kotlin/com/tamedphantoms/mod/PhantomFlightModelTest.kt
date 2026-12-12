@@ -506,12 +506,12 @@ class PhantomFlightModelTest {
         val started = model.step(Input(1f, 0f, 0f, vc, dashRequest = true))
         assertTrue(model.dashing)
         assertTrue(model.dashBurst)
-        assertTrue(model.tuck > 0.99f, "tuck ${model.tuck}")
         var vertical = started.vertical
         repeat(19) { vertical = model.step(Input(1f, 0f, 0f, vc)).vertical }
         assertFalse(model.dashBurst)
         assertTrue(model.speed > vc * 3.5, "speed ${model.speed}")
         assertTrue(model.speed <= vc * 4.0 + 1.0E-6, "speed ${model.speed}")
+        assertEquals(dashFold(model.speed), model.tuck, 0.001f)
         assertTrue(vertical < 0.0, "vertical $vertical")
         assertTrue(abs(model.pathPitch) < 5f, "pitch ${model.pathPitch}")
     }
@@ -562,8 +562,8 @@ class PhantomFlightModelTest {
     fun collisionOpensDashWings() {
         val model = PhantomFlightModel()
         cruise(model, 40)
-        model.step(Input(1f, 0f, 0f, vc, dashRequest = true))
-        assertTrue(model.tuck > 0.99f)
+        repeat(25) { model.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+        assertTrue(model.tuck > 0.4f, "tuck ${model.tuck}")
         model.onCollision()
         assertFalse(model.dashing)
         assertEquals(0f, model.tuck, 0.001f)
@@ -613,7 +613,7 @@ class PhantomFlightModelTest {
     }
 
     @Test
-    @DisplayName("Под водой рывок догоняет медленнее и крылья остаются сложенными")
+    @DisplayName("Под водой рывок догоняет медленнее, и крылья показывают эту меньшую скорость")
     fun foldedDashInWaterIsSlower() {
         fun run(medium: PhantomFlightModel.Medium): PhantomFlightModel {
             val model = PhantomFlightModel()
@@ -621,12 +621,41 @@ class PhantomFlightModelTest {
             assertTrue(model.speed >= vc * 0.92, "entry ${model.speed} $medium")
             repeat(8) { model.step(Input(1f, 0f, 0f, vc, medium = medium, dashRequest = true)) }
             assertTrue(model.dashing)
-            assertTrue(model.tuck > 0.9f, "tuck ${model.tuck}")
+            assertEquals(dashFold(model.speed), model.tuck, 0.001f)
             return model
         }
         val air = run(PhantomFlightModel.Medium.AIR)
         val water = run(PhantomFlightModel.Medium.WATER)
         assertTrue(water.speed < air.speed, "water ${water.speed} air ${air.speed}")
+        assertTrue(water.tuck < air.tuck, "water tuck ${water.tuck} air ${air.tuck}")
+    }
+
+    @Test
+    @DisplayName("Крылья в рывке раскрываются ровно настолько, насколько скорость ниже потолка")
+    fun dashWingsFollowSpeed() {
+        fun flown(climb: Float, ticks: Int): PhantomFlightModel {
+            val model = PhantomFlightModel()
+            cruise(model, 40)
+            repeat(30) { model.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+            repeat(ticks) { model.step(Input(1f, 0f, climb, vc)) }
+            return model
+        }
+        val straight = flown(0f, 0)
+        assertEquals(dashFold(straight.speed), straight.tuck, 0.001f)
+        assertTrue(straight.tuck > 0.5f, "tuck ${straight.tuck}")
+        val climbed = flown(1f, 20)
+        assertTrue(climbed.dashing || climbed.tuck < straight.tuck)
+        assertTrue(climbed.speed < straight.speed)
+        assertTrue(climbed.tuck < straight.tuck, "climbed ${climbed.tuck} straight ${straight.tuck}")
+        if (climbed.dashing) assertEquals(dashFold(climbed.speed), climbed.tuck, 0.001f)
+        val dive = flown(-1f, 12)
+        assertTrue(dive.tuck > straight.tuck, "dive ${dive.tuck} straight ${straight.tuck}")
+        assertEquals(dashFold(dive.speed), dive.tuck, 0.001f)
+    }
+
+    private fun dashFold(speed: Double): Float {
+        val span = vc * (4.0 + 2.0 - 1.0)
+        return ((speed - vc) / span).coerceIn(0.0, 1.0).toFloat()
     }
 
 }
