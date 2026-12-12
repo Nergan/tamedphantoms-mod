@@ -619,7 +619,8 @@ class PhantomFlightModelTest {
             val model = PhantomFlightModel()
             repeat(40) { model.step(Input(1f, 0f, 0f, vc, medium = medium)) }
             assertTrue(model.speed >= vc * 0.92, "entry ${model.speed} $medium")
-            repeat(8) { model.step(Input(1f, 0f, 0f, vc, medium = medium, dashRequest = true)) }
+            model.step(Input(1f, 0f, 0f, vc, medium = medium, dashRequest = true))
+            repeat(7) { model.step(Input(1f, 0f, 0f, vc, medium = medium)) }
             assertTrue(model.dashing)
             assertEquals(dashFold(model.speed), model.tuck, 0.001f)
             return model
@@ -631,7 +632,7 @@ class PhantomFlightModelTest {
     }
 
     @Test
-    @DisplayName("Крылья в рывке раскрываются ровно настолько, насколько скорость ниже потолка")
+    @DisplayName("На прямой скорости рывка крылья прижаты, ниже неё раскрываются")
     fun dashWingsFollowSpeed() {
         fun flown(climb: Float, ticks: Int): PhantomFlightModel {
             val model = PhantomFlightModel()
@@ -642,19 +643,53 @@ class PhantomFlightModelTest {
         }
         val straight = flown(0f, 0)
         assertEquals(dashFold(straight.speed), straight.tuck, 0.001f)
-        assertTrue(straight.tuck > 0.5f, "tuck ${straight.tuck}")
+        assertTrue(straight.tuck > 0.95f, "tuck ${straight.tuck}")
         val climbed = flown(1f, 20)
         assertTrue(climbed.dashing || climbed.tuck < straight.tuck)
         assertTrue(climbed.speed < straight.speed)
         assertTrue(climbed.tuck < straight.tuck, "climbed ${climbed.tuck} straight ${straight.tuck}")
         if (climbed.dashing) assertEquals(dashFold(climbed.speed), climbed.tuck, 0.001f)
         val dive = flown(-1f, 12)
-        assertTrue(dive.tuck > straight.tuck, "dive ${dive.tuck} straight ${straight.tuck}")
+        assertTrue(dive.speed > straight.speed, "dive ${dive.speed} straight ${straight.speed}")
+        assertTrue(dive.tuck > 0.95f, "dive tuck ${dive.tuck}")
         assertEquals(dashFold(dive.speed), dive.tuck, 0.001f)
     }
 
+    @Test
+    @DisplayName("Повторное нажатие в рывке возвращает к скорости приёма и не выше")
+    fun anotherPressReturnsToTheDashSpeed() {
+        val topped = PhantomFlightModel()
+        cruise(topped, 40)
+        repeat(40) { topped.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+        assertTrue(topped.tuck > 0.95f, "tuck ${topped.tuck}")
+        val atCap = topped.speed
+        topped.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertTrue(topped.speed <= vc * 4.0 + 1.0E-6, "over ${topped.speed}")
+        assertTrue(topped.speed <= atCap + 1.0E-6)
+
+        val model = PhantomFlightModel()
+        cruise(model, 40)
+        repeat(30) { model.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+        var guard = 0
+        while (model.dashing && model.speed > vc * 2.4 && guard++ < 80) {
+            model.step(Input(1f, 0f, 1f, vc))
+        }
+        assertTrue(model.dashing, "dash ended at ${model.speed}")
+        val slowed = model.speed
+        model.step(Input(1f, 0f, 1f, vc, dashRequest = true))
+        assertTrue(model.speed > slowed + vc * 0.15, "reboost ${model.speed} from $slowed")
+        assertTrue(model.speed <= vc * 4.0 + 1.0E-6, "cap ${model.speed}")
+
+        val dive = PhantomFlightModel()
+        cruise(dive, 40)
+        repeat(30) { dive.step(Input(1f, 0f, -1f, vc, dashRequest = true)) }
+        assertTrue(dive.speed > vc * 5.0, "dive ${dive.speed}")
+        assertTrue(dive.speed <= vc * 6.0 + 1.0E-6, "dive cap ${dive.speed}")
+        assertTrue(dive.tuck > 0.95f, "dive tuck ${dive.tuck}")
+    }
+
     private fun dashFold(speed: Double): Float {
-        val span = vc * (4.0 + 2.0 - 1.0)
+        val span = vc * (4.0 - 1.0)
         return ((speed - vc) / span).coerceIn(0.0, 1.0).toFloat()
     }
 

@@ -20,9 +20,10 @@ import kotlin.math.sin
  * Рывок вверх — выход из петли не в горизонт, а почти отвесно, со сложенными крыльями
  * и толчком, который тратится на подъёме, как разгон пике.
  * Сложенный рывок — одно нажатие крика на крейсерской. Скорость в несколько
- * крейсерских по прямой и ещё быстрее вниз. Крылья — шкала этой скорости:
- * на потолке рывка сложены, к обычной крейсерской раскрыты. На тик это одно
- * деление у одного фантома.
+ * крейсерских по прямой и ещё быстрее вниз. Крылья прижаты полностью на
+ * прямой скорости рывка и раскрыты на обычной крейсерской. Повторное
+ * нажатие во время рывка догоняет скорость этого направления и выше неё
+ * не поднимает. На тик это одно деление, а в тик нажатия ещё одно умножение.
  *
  * Знаки как у остальной позы фантома: тангаж плюс — нос вверх,
  * крен минус — то же направление, что стрейф влево.
@@ -206,6 +207,8 @@ class PhantomFlightModel {
     private var dashOn = true
     /** Резкий тормоз уже раскрыл крылья в этом тике. Вода не складывает их обратно. */
     private var dashSnapped = false
+    /** Нажатие крика в уже идущем рывке: один тик догона к скорости этого направления. */
+    private var dashRefresh = false
     private var dashMult = 4.0
     private var dashExtra = 2.0
     private var dashDrain = 1.5
@@ -258,6 +261,7 @@ class PhantomFlightModel {
         rollBurst = false
         dashBurst = false
         dashSnapped = false
+        dashRefresh = false
         brakeSpeed = 0.0
         dashOn = input.dashEnabled
         dashMult = input.dashMultiplier
@@ -596,9 +600,15 @@ class PhantomFlightModel {
      * Прямая держит множитель крейсерской, снижение добавляет запас, набор высоты
      * возвращает обычную скорость. Под водой догон такой же медленный, как у плавания.
      * В лаве остаётся воздушный догон: лава и так летает воздушной моделью.
+     * Повторное нажатие, пока рывок уже идёт, снова тянет к скорости этого
+     * направления и не переходит её.
      */
     private fun beginDash(forward: Float, vc: Double, request: Boolean) {
-        if (!request || !dashOn || dashing) return
+        if (!request || !dashOn) return
+        if (dashing) {
+            dashRefresh = true
+            return
+        }
         if (looping || zooming || rollLeft > 0f) return
         if (forward <= FORWARD_EPS) return
         if (speed < vc * dashEntry || speed > vc * DASH_TOP) return
@@ -633,6 +643,10 @@ class PhantomFlightModel {
                 if (speed <= vc * DASH_END) endDash()
             }
         }
+        if (dashRefresh && dashing) {
+            val room = (target - speed).coerceAtLeast(0.0)
+            speed += room * DASH_REBOOST
+        }
         if (!dashing) {
             effort = approach(effort, 0f, 0.25f)
             applyDashFold(vc)
@@ -644,12 +658,14 @@ class PhantomFlightModel {
         applyDashFold(vc)
     }
 
-    /** 1 — потолок рывка, 0 — обычная крейсерская. Резкий тормоз это число не трогает. */
+    /**
+     * 1 — прямая скорость рывка и всё, что быстрее, 0 — обычная крейсерская.
+     * Резкий тормоз это число не трогает.
+     */
     private fun applyDashFold(vc: Double) {
         if (dashSnapped) return
         val mult = dashMult.coerceIn(1.0, 16.0)
-        val extra = dashExtra.coerceIn(0.0, 16.0)
-        val span = (vc * (mult + extra - 1.0)).coerceAtLeast(1.0E-4)
+        val span = (vc * (mult - 1.0)).coerceAtLeast(1.0E-4)
         tuck = ((speed - vc) / span).coerceIn(0.0, 1.0).toFloat()
     }
 
@@ -833,6 +849,8 @@ class PhantomFlightModel {
         const val DASH_TOP = 1.12
         const val DASH_END = 1.02
         const val DASH_RESPONSE = 0.2
+        /** Доля оставшегося зазора до скорости этого направления за одно повторное нажатие. */
+        const val DASH_REBOOST = 0.65
 
         /** С этого угла петли (нос смотрит вниз) седоку предлагают рывок вверх. */
         const val ZOOM_WINDOW = 270f

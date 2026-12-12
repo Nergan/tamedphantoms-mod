@@ -54,6 +54,7 @@ object ClientPhantomInputSender {
         val rollCharging = phantom != null && pilot && phantom.rollBoostCharging
         if (phantom != null && screamPressed && phantom.isOwnedBy(player)) {
             val dashEligible = pilot && phantom.dashOffer() && ServerConfig.dashEnabled()
+            val dashAgain = pilot && phantom.dashRunning() && ServerConfig.dashEnabled()
             when {
                 zoomOpen -> {
                     phantom.clientZoomRequest = true
@@ -65,6 +66,10 @@ object ClientPhantomInputSender {
                 }
                 screamTap.followUp(player.tickCount) -> ModNetwork.sendToServer(PhantomScreamPayload)
                 dashEligible -> {
+                    phantom.clientDashRequest = true
+                    screamTap.arm(player.tickCount)
+                }
+                dashAgain -> {
                     phantom.clientDashRequest = true
                     screamTap.arm(player.tickCount)
                 }

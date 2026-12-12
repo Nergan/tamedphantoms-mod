@@ -664,6 +664,9 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
         return ratio >= ServerConfig.dashEntry() && ratio <= PhantomFlightModel.DASH_TOP
     }
 
+    /** Сложенный рывок уже идёт. Повторное нажатие крика снова разгоняет и не начинает второй рывок. */
+    fun dashRunning(): Boolean = this.flightModel.dashing
+
     /** Рывок начался: пилот сообщает серверу, тот показывает порыв ветра всем вокруг. */
     var zoomReadyToReport: Boolean = false
 
