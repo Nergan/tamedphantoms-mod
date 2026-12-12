@@ -643,16 +643,21 @@ class PhantomFlightModelTest {
         }
         val straight = flown(0f, 0)
         assertEquals(dashFold(straight.speed), straight.tuck, 0.001f)
-        assertTrue(straight.tuck > 0.95f, "tuck ${straight.tuck}")
+        assertEquals(1f, straight.tuck, 0.001f)
         val climbed = flown(1f, 20)
         assertTrue(climbed.dashing || climbed.tuck < straight.tuck)
         assertTrue(climbed.speed < straight.speed)
         assertTrue(climbed.tuck < straight.tuck, "climbed ${climbed.tuck} straight ${straight.tuck}")
         if (climbed.dashing) assertEquals(dashFold(climbed.speed), climbed.tuck, 0.001f)
         val dive = flown(-1f, 12)
-        assertTrue(dive.speed > straight.speed, "dive ${dive.speed} straight ${straight.speed}")
-        assertTrue(dive.tuck > 0.95f, "dive tuck ${dive.tuck}")
-        assertEquals(dashFold(dive.speed), dive.tuck, 0.001f)
+        assertTrue(dive.speed <= straight.speed + 1.0E-6, "later dive ${dive.speed}")
+        assertEquals(1f, dive.tuck, 0.001f)
+        val startedDown = PhantomFlightModel()
+        cruise(startedDown, 40)
+        repeat(8) { startedDown.step(Input(1f, 0f, -1f, vc, dashRequest = true)) }
+        assertTrue(startedDown.speed > vc * 5.5, "started down ${startedDown.speed}")
+        assertTrue(startedDown.speed <= vc * 6.0 + 1.0E-6, "started down ${startedDown.speed}")
+        assertEquals(1f, startedDown.tuck, 0.001f)
     }
 
     @Test
@@ -661,7 +666,14 @@ class PhantomFlightModelTest {
         val topped = PhantomFlightModel()
         cruise(topped, 40)
         repeat(40) { topped.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
-        assertTrue(topped.tuck > 0.95f, "tuck ${topped.tuck}")
+        assertEquals(1f, topped.tuck, 0.001f)
+        val early = PhantomFlightModel()
+        cruise(early, 40)
+        early.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertTrue(early.speed < vc * 2.2, "first ${early.speed}")
+        early.step(Input(1f, 0f, 0f, vc, dashRequest = true))
+        assertEquals(vc * 4.0, early.speed, 1.0E-6)
+        assertEquals(1f, early.tuck, 0.001f)
         val atCap = topped.speed
         topped.step(Input(1f, 0f, 0f, vc, dashRequest = true))
         assertTrue(topped.speed <= vc * 4.0 + 1.0E-6, "over ${topped.speed}")
@@ -677,8 +689,13 @@ class PhantomFlightModelTest {
         assertTrue(model.dashing, "dash ended at ${model.speed}")
         val slowed = model.speed
         model.step(Input(1f, 0f, 1f, vc, dashRequest = true))
-        assertTrue(model.speed > slowed + vc * 0.15, "reboost ${model.speed} from $slowed")
-        assertTrue(model.speed <= vc * 4.0 + 1.0E-6, "cap ${model.speed}")
+        assertEquals(vc * 4.0, model.speed, 1.0E-6, "reboost ${model.speed} from $slowed")
+        assertEquals(1f, model.tuck, 0.001f)
+        val held = PhantomFlightModel()
+        cruise(held, 40)
+        repeat(3) { held.step(Input(1f, 0f, 0f, vc, dashRequest = true)) }
+        repeat(15) { held.step(Input(1f, 0f, -1f, vc, dashRequest = true)) }
+        assertTrue(held.speed <= vc * 4.0 + 1.0E-6, "held dive ${held.speed}")
 
         val dive = PhantomFlightModel()
         cruise(dive, 40)

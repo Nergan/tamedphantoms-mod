@@ -1549,11 +1549,13 @@ class TamedPhantomEntity(entityType: EntityType<out TamedPhantomEntity>, level: 
             else -> (this.swimBlend - 0.05f).coerceAtLeast(0f)
         }
         val fastSweep = ((this.airspeedRatio - 1.2f) / 0.8f).coerceIn(0f, 1f) * 0.35f
-        this.wingSweep = PhantomFlightModel.approach(
-            this.wingSweep,
-            maxOf(this.flightTuck, fastSweep * (1f - this.swimBlend)),
-            0.12f,
-        )
+        val sweepTarget = maxOf(this.flightTuck, fastSweep * (1f - this.swimBlend))
+        // В рывке стреловидность равна доле в тот же тик. Шаг 0,12 оставлял крылья раскрытыми на разгоне.
+        this.wingSweep = if (localRide && this.dashRunning()) {
+            sweepTarget
+        } else {
+            PhantomFlightModel.approach(this.wingSweep, sweepTarget, 0.12f)
+        }
     }
 
     private fun cruiseReference(): Double =

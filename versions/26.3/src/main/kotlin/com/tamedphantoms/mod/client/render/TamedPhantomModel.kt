@@ -130,12 +130,17 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel(root) {
         }
 
         // Сложенные назад крылья: пике со сложенными крыльями и быстрый полёт.
+        // В рывке тот же вес доли уводит крыло вдоль тела, а не на полпути назад.
         val fold = Mth.lerp(partial, pet.wingSweepO, pet.wingSweep).coerceIn(0f, 1f) * (1f - crawl)
+        val dashPose = pet.dashRunning()
+        val sweepBase = if (dashPose) SWEEP_BASE_DASH else SWEEP_BASE
+        val sweepTip = if (dashPose) SWEEP_TIP_DASH else SWEEP_TIP
+        val tipDown = if (dashPose) TUCK_TIP_DOWN_DASH else TUCK_TIP_DOWN
         if (fold > 0.001f) {
-            leftBaseY -= fold * SWEEP_BASE
-            rightBaseY += fold * SWEEP_BASE
-            leftTipZ += fold * TUCK_TIP_DOWN
-            rightTipZ -= fold * TUCK_TIP_DOWN
+            leftBaseY -= fold * sweepBase
+            rightBaseY += fold * sweepBase
+            leftTipZ += fold * tipDown
+            rightTipZ -= fold * tipDown
         }
 
         val swimPose = swim * (1f - fold)
@@ -161,8 +166,8 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel(root) {
         // Правое крыло смотрит в −X. Тот же yRot уводит его кончик в другую сторону, чем левый.
         leftWingBase.yRot = Mth.lerp(crawl, leftBaseY, sweep)
         rightWingBase.yRot = Mth.lerp(crawl, rightBaseY, sweep)
-        leftWingTip.yRot = Mth.lerp(crawl, -fold * SWEEP_TIP, tipSweep)
-        rightWingTip.yRot = Mth.lerp(crawl, fold * SWEEP_TIP, tipSweep)
+        leftWingTip.yRot = Mth.lerp(crawl, -fold * sweepTip, tipSweep)
+        rightWingTip.yRot = Mth.lerp(crawl, fold * sweepTip, tipSweep)
         leftWingBase.xRot = twist
         rightWingBase.xRot = twist
         leftWingTip.xRot = twist * 0.6f
@@ -281,5 +286,9 @@ class TamedPhantomModel(root: ModelPart) : PhantomModel(root) {
         private const val SWEEP_BASE = 0.95f
         private const val SWEEP_TIP = 0.6f
         private const val TUCK_TIP_DOWN = 0.2f
+        /** Рывок прижимает крыло к телу: основание вдоль корпуса, кончик дальше и ниже. */
+        private const val SWEEP_BASE_DASH = 1.65f
+        private const val SWEEP_TIP_DASH = 1.45f
+        private const val TUCK_TIP_DOWN_DASH = 0.85f
     }
 }

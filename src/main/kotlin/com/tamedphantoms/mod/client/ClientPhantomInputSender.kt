@@ -72,14 +72,14 @@ object ClientPhantomInputSender {
                     phantom.clientRollBoostRequest = true
                     screamTap.clear()
                 }
+                dashAgain -> {
+                    phantom.clientDashRequest = true
+                    screamTap.clear()
+                }
                 screamTap.followUp(player.tickCount) -> ModNetwork.sendToServer(PhantomScreamPayload)
                 dashEligible -> {
                     phantom.clientDashRequest = true
-                    screamTap.arm(player.tickCount)
-                }
-                dashAgain -> {
-                    phantom.clientDashRequest = true
-                    screamTap.arm(player.tickCount)
+                    screamTap.clear()
                 }
                 else -> ModNetwork.sendToServer(PhantomScreamPayload)
             }
