@@ -1,11 +1,11 @@
-<!-- Копия. Источник: agent-rules/tree/minecraft/mods/tamed phantoms/tamedphantoms-mod/AGENTS.md. Правь источник, затем запусти `ws sync`. -->
+<!-- Копия. Источник: agent-rules/profiles/nergan/tree/minecraft/mods/tamed phantoms/tamedphantoms-mod/AGENTS.md. Правь источник, затем запусти `ws sync`. -->
 # Tamed Phantoms — инструкции для AI-агентов
 
 Мод Minecraft 1.21.1 для NeoForge и Fabric: приручить фантома, оседлать, посадить, вести и отпустить. Раскладка образца: общий код в `src/main`, NeoForge в `src/neoforge`, Fabric в проекте `fabric/`. Сборка 26.3 — отдельный проект `versions/26.3`.
 
 ## Опыт
 
-Новые уроки — `agent-rules/lessons/inbox/`; постоянные AGENTS свободно не переписывай.
+Новые уроки — `agent-rules/profiles/nergan/lessons/inbox/`; постоянные AGENTS свободно не переписывай.
 
 Камера первого лица верхом, рывок из петли и пар при пересечении облака есть в каждой выпущенной сборке: 1.21.1 и 26.3, Fabric и NeoForge. Правка, которую видит игрок, входит и в копии `versions/26.3`, не только в общий файл 1.21.1. Глаза седока на спине считает `util/PhantomRiderEye`, взгляд с наклонённого корпуса — `util/PhantomRiderSight`, шею — `util/PhantomRiderNeck`. Они на своём `PhantomQuat`: тестовый classpath не видит ни Minecraft, ни JOML. Кадр ведёт `client/PhantomCockpitCamera`. В 1.21.1 позицию камеры ставит `PhantomCockpitEyeMixin` через `@ModifyArg` на `setPosition` в `Camera.setup`, углы — `ComputeCameraAngles` на NeoForge и `PhantomCameraMixin` на Fabric, прицел — `PhantomCockpitAimMixin`. В 26.3 у `Camera` нет `setup`: позицию ищут `PhantomCockpitSeatMixin` в `update` и `alignWithEntity` с `require = 0`, углы — тот же слушатель и `PhantomCameraMixin`, прицел — копия `PhantomCockpitAimMixin`. Точки входа каждой сборки ставят `config/RideExtras.enabled` до конфигов и сети. Без флага нет настроек камеры, `zoom_boost`, поля в `PhantomServerSettingsPayload` и канала рывка. Файл, который нельзя отдать в общую синхронизацию 26.3, держи в `kotlinExcludes` и заведи копию под `versions/26.3`.
 
@@ -13,7 +13,7 @@
 
 ## Скиллы
 
-Сборка/загрузчик: `agent-rules/skills/mc-mod-build/SKILL.md`. Перед багфиксом — ponytail. Версии — из `gradle.properties` этого мода.
+Сборка/загрузчик: `agent-rules/profiles/nergan/skills/mc-mod-build/SKILL.md`. Перед багфиксом — ponytail. Версии — из `gradle.properties` этого мода.
 
 ## Полная актуализация
 
@@ -33,12 +33,12 @@
 - Коммит и пуш — только когда владелец прямо просит. Для пуша человек запускает `add-commit-push.cmd`. Теги `minecraft-*` двигает workflow релиза.
 - Версии в `gradle.properties` не поднимай, пока задача этого не требует. Локальный путь к JDK туда не записывай.
 
-CDN: только через `modpacks`; см. `agent-rules/skills/mc-modpack-cdn/SKILL.md`.
+CDN: только через `modpacks`; см. `agent-rules/profiles/nergan/skills/mc-modpack-cdn/SKILL.md`.
 
 ## Готово
 
-См. `agent-rules/skills/mc-mod-build/SKILL.md`.
+См. `agent-rules/profiles/nergan/skills/mc-mod-build/SKILL.md`.
 
 ## Сборка 26.3
 
-Сборка: `agent-rules/skills/mc-mod-build/SKILL.md`. Craft Anything: `agent-rules/skills/craft-anything/SKILL.md`. Уроки: `agent-rules/lessons/inbox/`.
+Сборка: `agent-rules/profiles/nergan/skills/mc-mod-build/SKILL.md`. Craft Anything: `agent-rules/profiles/nergan/skills/craft-anything/SKILL.md`. Уроки: `agent-rules/profiles/nergan/lessons/inbox/`.
